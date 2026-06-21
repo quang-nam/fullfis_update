@@ -78,7 +78,7 @@ if [ "$DRY_RUN" = true ]; then echo "🔍 DRY RUN"; fi
 # ================================================================
 # ⚠️  WARNING: Delete old checkpoints before running Round 2!
 # ================================================================
-if [ "$TRAIN_ONLY" = false ] || [ "$TRAIN_ONLY" = true ]; then
+if [ "$TRAIN_ONLY" = false ]; then
     echo ""
     echo "╔══════════════════════════════════════════════════════════════════╗"
     echo "║  ⚠️  WARNING: Delete old ckpts_*_Rayleigh folders before running  ║"
@@ -106,7 +106,7 @@ fi
 # ================================================================
 
 # Trả về đường dẫn tuyệt đối tới thư mục checkpoint Baseline.
-#  $1 = TAG  (awgn | noeq | eq)
+# Args: $1 = TAG  (awgn | noeq | eq)
 baseline_dir() {
     local tag="$1"
     case "$tag" in
@@ -118,8 +118,7 @@ baseline_dir() {
 }
 
 # Trả về đường dẫn tuyệt đối tới thư mục checkpoint FIS.
-#  $1 = TAG  (awgn | noeq | eq)
-#  $2 = MODE (linear | importance_only | snr_only | full)
+# Args: $1 = TAG  (awgn | noeq | eq), $2 = MODE (linear | importance_only | snr_only | full)
 fis_dir() {
     local tag="$1"
     local mode="$2"
@@ -132,7 +131,7 @@ fis_dir() {
 }
 
 # Trả về channel label thực tế dùng cho train/eval (Rayleigh có 2 nhánh noeq/eq).
-#  $1 = TAG  (awgn | noeq | eq)
+# Args: $1 = TAG  (awgn | noeq | eq)
 channel_label() {
     case "$1" in
         awgn) echo "AWGN" ;;
@@ -142,7 +141,7 @@ channel_label() {
 }
 
 # Trả về cờ --rayleigh_equalize nếu cần (rỗng nếu không).
-#  $1 = TAG  (awgn | noeq | eq)
+# Args: $1 = TAG  (awgn | noeq | eq)
 equalize_flag() {
     if [ "$1" = "eq" ]; then echo "--rayleigh_equalize"; else echo ""; fi
 }
@@ -152,7 +151,7 @@ equalize_flag() {
 # ================================================================
 
 # --- Part 1: Train Baseline ---
-# $1=TAG
+# Args: $1=TAG
 run_baseline() {
     local TAG=$1
     local CHANNEL
@@ -180,7 +179,7 @@ run_baseline() {
 }
 
 # --- Part 1: Train FIS (với warm-start từ baseline) ---
-# $1=MODE  $2=TAG
+# Args: $1=MODE, $2=TAG
 run_fis() {
     local MODE=$1
     local TAG=$2
@@ -194,9 +193,7 @@ run_fis() {
     # ── Tạo warm-start flag ──
     local WARMSTART_FLAG=""
     if [ "$WARMSTART" = true ]; then
-        local BASELINE_CKPT="${SAVE_DIR_BASELINE:-$(baseline_dir "$TAG")}/${BASELINE_CKPT_NAME}"
-        # Ghi đè đường dẫn baseline đúng với từng TAG
-        BASELINE_CKPT="$(baseline_dir "$TAG")/${BASELINE_CKPT_NAME}"
+        local BASELINE_CKPT="$(baseline_dir "$TAG")/${BASELINE_CKPT_NAME}"
         if [ -f "${BASELINE_CKPT}" ]; then
             WARMSTART_FLAG="--baseline_ckpt ${BASELINE_CKPT} \
   --warmstart_controller_only_epochs ${WARMSTART_CONTROLLER_EPOCHS} \
@@ -225,7 +222,7 @@ run_fis() {
 }
 
 # --- Part 2: Diagnose ---
-# $1=TAG
+# Args: $1=TAG
 run_diag() {
     local TAG=$1
     local CHANNEL
@@ -261,7 +258,7 @@ run_diag() {
 }
 
 # --- Part 3: Paper Sims (PSNR/SSIM toàn bộ test set) ---
-# $1=TAG
+# Args: $1=TAG
 run_paper_sims() {
     local TAG=$1
     local CHANNEL
@@ -283,6 +280,7 @@ run_paper_sims() {
 MAP_EOF
 
     local CKPT_BASE="$(baseline_dir "$TAG")/${BASELINE_CKPT_NAME}"
+    local PAPERSIMS_SAVE_DIR="${BASE_DIR}/paper_sims_${TAG}"
 
     local CMD="python run_paper_sims.py \
   --baseline_ckpt ${CKPT_BASE} \
@@ -290,11 +288,11 @@ MAP_EOF
   --channel ${LABEL} \
   --ratio ${RATIO} \
   --budget ${BUDGET} \
-  --snrs 1 4 7 10 13 \
+  --snrs ${EVAL_SNR} \
   --modes baseline,linear,importance_only,snr_only,full \
   --dataset ${DATASET} --image_size ${IMAGE_SIZE} \
   --batch_size 128 \
-  --save_dir ${SAVE_DIR} ${EXTRA_FLAG}"
+  --save_dir ${PAPERSIMS_SAVE_DIR} ${EXTRA_FLAG}"
 
     echo ""
     echo "============================================================"
@@ -330,19 +328,19 @@ if [ "$DIAG_ONLY" = false ] && [ "$SIMS_ONLY" = false ]; then
 
     if [ "$RUN_AWGN" = true ]; then
         echo ""; echo "── 1️⃣  AWGN ──"
-       # DONE=$((DONE + 1)); run_baseline "awgn"
+        DONE=$((DONE + 1)); run_baseline "awgn"
         for m in "${MODES[@]}"; do DONE=$((DONE + 1)); run_fis "$m" "awgn"; done
     fi
 
     if [ "$RUN_NOEQ" = true ]; then
         echo ""; echo "── 2️⃣  RAYLEIGH NO-EQ ──"
-       # DONE=$((DONE + 1)); run_baseline "noeq"
+        DONE=$((DONE + 1)); run_baseline "noeq"
         for m in "${MODES[@]}"; do DONE=$((DONE + 1)); run_fis "$m" "noeq"; done
     fi
 
     if [ "$RUN_EQ" = true ]; then
         echo ""; echo "── 3️⃣  RAYLEIGH EQ ──"
-      #  DONE=$((DONE + 1)); run_baseline "eq"
+        DONE=$((DONE + 1)); run_baseline "eq"
         for m in "${MODES[@]}"; do DONE=$((DONE + 1)); run_fis "$m" "eq"; done
     fi
 

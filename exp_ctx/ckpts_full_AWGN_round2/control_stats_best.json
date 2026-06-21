@@ -1,8 +1,8 @@
 {
-  "A_std": 0.0,
-  "A_range": 0.0,
-  "I_A_corr": 0.0,
-  "channel_rel_mean": 0.0,
+  "A_std": 0.0589560205116868,
+  "A_range": 0.2804053947329521,
+  "I_A_corr": 0.9980951771140099,
+  "channel_rel_mean": 0.7882353067398071,
   "delta_mean": 0.0,
   "score_abs_mean": 0.0
 }
